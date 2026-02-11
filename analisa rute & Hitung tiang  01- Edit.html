@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goo KML Tools - All in One</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --primary: #2563eb; --secondary: #10b981; --bg: #f1f5f9; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 0; }
+        
+        /* Navbar Menu */
+        .navbar { background: white; padding: 0 20px; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); height: 60px; position: sticky; top: 0; z-index: 1000; }
+        .navbar .brand { font-weight: bold; color: var(--primary); font-size: 1.2rem; margin-right: 30px; }
+        .nav-menu { list-style: none; display: flex; gap: 20px; margin: 0; padding: 0; }
+        .nav-menu li a { text-decoration: none; color: #475569; font-weight: 500; padding: 20px 10px; border-bottom: 3px solid transparent; transition: 0.3s; cursor: pointer; }
+        .nav-menu li a:hover, .nav-menu li a.active { border-color: var(--primary); color: var(--primary); }
+
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        
+        /* Tab System */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .app-grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; margin-top: 20px; }
+        @media (max-width: 900px) { .app-grid { grid-template-columns: 1fr; } }
+
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h3 { margin-top: 0; color: #1e293b; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; }
+
+        /* Mode 1: Upload Area */
+        .upload-box { border: 2px dashed #cbd5e1; padding: 30px; text-align: center; border-radius: 10px; cursor: pointer; background: #fafafa; margin-bottom: 20px; }
+        .upload-box:hover { border-color: var(--primary); background: #f0f7ff; }
+        #fileInput { display: none; }
+
+        /* Mode 2: Paste Area */
+        textarea { width: 100%; height: 250px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: monospace; font-size: 13px; resize: vertical; box-sizing: border-box; }
+
+        .status-item { display: flex; justify-content: space-between; margin-bottom: 12px; padding: 10px; background: #f8fafc; border-radius: 6px; font-size: 14px; }
+        .status-item span:last-child { font-weight: bold; color: var(--primary); }
+
+        #map { height: 500px; border-radius: 12px; border: 1px solid #e2e8f0; }
+
+        button.btn-action { width: 100%; padding: 12px; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+        #downloadBtn { background: var(--secondary); display: none; }
+        #downloadBtn:hover { background: #059669; }
+
+        .msg { margin-top: 10px; padding: 10px; border-radius: 6px; font-size: 13px; display: none; }
+        .msg.error { background: #fee2e2; color: #991b1b; }
+        .msg.success { background: #dcfce7; color: #166534; }
+
+        footer { text-align: center; margin-top: 40px; color: #94a3b8; font-size: 12px; padding-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="brand">Goo KML Tools</div>
+    <ul class="nav-menu">
+        <li><a onclick="openTab('peta')" id="tab-peta" class="active">Peta & Analisis Jalur</a></li>
+        <li><a onclick="openTab('hitung')" id="tab-hitung">Hitung Placemark (Manual)</a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    
+    <div id="peta" class="tab-content active">
+        <div class="app-grid">
+            <div class="card">
+                <h3>Otomasi Tiang (50m)</h3>
+                <div class="upload-box" id="dropZone">
+                    <span id="labelFile">📁 Klik/Tarik File KML</span>
+                    <input type="file" id="fileInput" accept=".kml">
+                </div>
+                <div id="stats">
+                    <div class="status-item"><span>File:</span> <span id="outName">-</span></div>
+                    <div class="status-item"><span>Panjang Jalur:</span> <span id="outDist">0 m</span></div>
+                    <div class="status-item"><span>Total Tiang:</span> <span id="outPoles">0</span></div>
+                </div>
+                <div id="message" class="msg"></div>
+                <button id="downloadBtn" class="btn-action">💾 Unduh KML Hasil Olah</button>
+            </div>
+            <div class="card">
+                <h3>Pratinjau Visualisasi</h3>
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="hitung" class="tab-content">
+        <div class="card">
+            <h3>Penghitung Placemark KML</h3>
+            <p style="color: #64748b; font-size: 14px;">Tempelkan isi file KML Anda di bawah ini untuk menghitung jumlah placemark secara otomatis.</p>
+            <textarea id="kmlPasteInput" placeholder="<Placemark> ... </Placemark>"></textarea>
+            
+            <div class="status-item" style="margin-top: 20px; padding: 20px; font-size: 1.2rem;">
+                <span>Jumlah Placemark Terdeteksi:</span>
+                <span id="manualCount">0</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<footer>&copy; 2026 Dibuat Oleh SDI PABAR - Integrasi Analisis Rute & Counter Placemark</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // --- KONFIGURASI & VARIABEL ---
+    const KML_ICON_URL = "https://maps.google.com/mapfiles/kml/paddle/wht-blank.png";
+    const POLE_INTERVAL = 50;
+    let map, markerLayer, routeLayer, finalKML = "";
+
+    // --- SISTEM TAB ---
+    function openTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.nav-menu a').forEach(link => link.classList.remove('active'));
+        
+        document.getElementById(tabId).classList.add('active');
+        document.getElementById('tab-' + tabId).classList.add('active');
+        
+        if(tabId === 'peta') {
+            setTimeout(() => { map.invalidateSize(); }, 200);
+        }
+    }
+
+    // --- LOGIKA HITUNG PLACEMARK (DARI WEBSITE REFERENSI) ---
+    const pasteInput = document.getElementById('kmlPasteInput');
+    const manualCountDisplay = document.getElementById('manualCount');
+
+    pasteInput.addEventListener('input', () => {
+        const text = pasteInput.value;
+        const regex = /<Placemark/gi;
+        const matches = text.match(regex);
+        const count = matches ? matches.length : 0;
+        manualCountDisplay.innerText = count;
+    });
+
+    // --- LOGIKA PETA & ANALISIS JALUR ---
+    function initMap() {
+        map = L.map('map').setView([-2.5489, 118.0149], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+        markerLayer = L.layerGroup().addTo(map);
+        routeLayer = L.layerGroup().addTo(map);
+    }
+    initMap();
+
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    dropZone.onclick = () => fileInput.click();
+
+    fileInput.onchange = function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        document.getElementById('labelFile').textContent = file.name;
+        const reader = new FileReader();
+        reader.onload = (ev) => processData(ev.target.result, file.name);
+        reader.readAsText(file);
+    };
+
+    function getDist(p1, p2) {
+        const R = 6371e3;
+        const dLat = (p2.lat - p1.lat) * Math.PI / 180;
+        const dLon = (p2.lng - p1.lng) * Math.PI / 180;
+        const a = Math.sin(dLat/2)**2 + Math.cos(p1.lat*Math.PI/180) * Math.cos(p2.lat*Math.PI/180) * Math.sin(dLon/2)**2;
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    function processData(xmlStr, fileName) {
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(xmlStr, "text/xml");
+        const lines = xml.getElementsByTagName("LineString");
+
+        if (lines.length === 0) {
+            showMsg("Bukan file Rute (LineString)!", "error");
+            return;
+        }
+
+        markerLayer.clearLayers();
+        routeLayer.clearLayers();
+        let placemarksXML = "";
+        let totalDistance = 0;
+        let poleCount = 0;
+        let bounds = [];
+
+        for (let i = 0; i < lines.length; i++) {
+            const coordsRaw = lines[i].getElementsByTagName("coordinates")[0].textContent.trim();
+            const path = coordsRaw.split(/\s+/).map(c => {
+                const p = c.split(',');
+                return { lng: parseFloat(p[0]), lat: parseFloat(p[1]) };
+            });
+
+            L.polyline(path.map(p => [p.lat, p.lng]), {color: '#2563eb', weight: 4}).addTo(routeLayer);
+
+            let currentPathDist = 0;
+            let nextMilestone = 0;
+
+            for (let j = 0; j < path.length - 1; j++) {
+                const p1 = path[j];
+                const p2 = path[j+1];
+                const segDist = getDist(p1, p2);
+
+                while (nextMilestone <= currentPathDist + segDist) {
+                    const ratio = (nextMilestone - currentPathDist) / segDist;
+                    const lat = p1.lat + (p2.lat - p1.lat) * Math.max(0, Math.min(1, ratio));
+                    const lng = p1.lng + (p2.lng - p1.lng) * Math.max(0, Math.min(1, ratio));
+
+                    placemarksXML += `
+                    <Placemark>
+                        <name>Pilar ${poleCount + 1}</name>
+                        <Point><coordinates>${lng},${lat},0</coordinates></Point>
+                    </Placemark>`;
+                    
+                    L.circleMarker([lat, lng], {radius: 5, color: 'red', fillOpacity: 0.8}).addTo(markerLayer).bindPopup(`Tiang ${poleCount + 1}`);
+
+                    poleCount++;
+                    nextMilestone += POLE_INTERVAL;
+                }
+                currentPathDist += segDist;
+                bounds.push([p1.lat, p1.lng], [p2.lat, p2.lng]);
+            }
+            totalDistance += currentPathDist;
+        }
+
+        finalKML = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+    <name>Hasil_${fileName}</name>
+    ${placemarksXML}
+</Document>
+</kml>`;
+
+        document.getElementById('outName').textContent = fileName;
+        document.getElementById('outDist').textContent = Math.round(totalDistance) + " meter";
+        document.getElementById('outPoles').textContent = poleCount;
+        downloadBtn.style.display = "block";
+        showMsg("Rute berhasil dipetakan!", "success");
+        if(bounds.length) map.fitBounds(bounds);
+    }
+
+    function showMsg(t, cls) {
+        const m = document.getElementById('message');
+        m.textContent = t;
+        m.className = `msg ${cls}`;
+        m.style.display = "block";
+    }
+
+    downloadBtn.onclick = () => {
+        const blob = new Blob([finalKML], { type: 'application/vnd.google-earth.kml+xml' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = "Hasil_Analisis_Tiang.kml";
+        a.click();
+    };
+</script>
+
+</body>
+</html>
